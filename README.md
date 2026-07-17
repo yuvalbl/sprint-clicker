@@ -1,3 +1,4 @@
+
 # Sprint Clicker 🎫
 
 _Close tickets. Ship lines. Ignore the burndown chart. You are a developer now._
@@ -9,16 +10,7 @@ landing in the backlog, because of course they do.
 
 ## Screenshot
 
-_(screenshot placeholder — run it and see for yourself)_
-
-```
-[ codebase stream ............ ]   Lines Shipped: 4,200
-[ const done = ship(ticket); ]     [ Mechanical Keyboard ] [ Autocomplete ]
---------------------------------------------------------------------------
- Backlog            In Progress          Done
- 🐛 Bug             ✨ Feature           ✅ 🎨 Cosmetic Bug
- 🔥 Critical Bug    🎨 Cosmetic Bug      ✅ 🐛 Bug
-```
+https://github.com/user-attachments/assets/5a8fc1c9-0c16-4c72-b5de-13a22f353e9d
 
 ## Run it
 

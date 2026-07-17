@@ -10,7 +10,7 @@ landing in the backlog, because of course they do.
 
 ## Screenshot
 
-https://github.com/user-attachments/assets/5a8fc1c9-0c16-4c72-b5de-13a22f353e9d
+<img width="1910" height="1052" alt="output" src="https://github.com/user-attachments/assets/339228c4-e7d5-427c-98a4-4c95dd52ba79" />
 
 ## Run it
 

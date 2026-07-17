@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sprint Clicker</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Top 30%: codebase panel -->
+      <section id="codebase">
+        <div id="code-stream" aria-label="code stream"></div>
+        <aside id="stats">
+          <div id="loc-panel">
+            <div class="loc-label">// Lines Shipped</div>
+            <div id="loc-value">0</div>
+            <div id="click-power">+5 / click</div>
+          </div>
+          <div id="upgrades"></div>
+        </aside>
+      </section>
+
+      <!-- Bottom 70%: sprint board -->
+      <section id="board">
+        <div class="column" data-col="backlog">
+          <h2 class="column__title">Backlog <span class="column__count" data-count="backlog">0</span></h2>
+          <div class="column__cards" data-cards="backlog"></div>
+        </div>
+        <div class="column" data-col="inprogress">
+          <h2 class="column__title">In Progress <span class="column__count" data-count="inprogress">0</span></h2>
+          <div class="column__cards" data-cards="inprogress"></div>
+        </div>
+        <div class="column" data-col="done">
+          <h2 class="column__title">Done <span class="column__count" data-count="done">0</span></h2>
+          <div class="column__cards" data-cards="done"></div>
+        </div>
+      </section>
+    </div>
+    <script type="module" src="/src/game.ts"></script>
+  </body>
+</html>

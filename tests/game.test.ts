@@ -4,6 +4,7 @@ import {
   locAfterClick,
   completionBonus,
   upgradeCost,
+  purchaseUpgrade,
 } from '../src/game';
 
 describe('clickPower', () => {
@@ -35,5 +36,30 @@ describe('upgradeCost', () => {
   it('prices the two upgrades', () => {
     expect(upgradeCost('mechanicalKeyboard')).toBe(200);
     expect(upgradeCost('autocomplete')).toBe(1000);
+  });
+});
+
+describe('purchaseUpgrade', () => {
+  it('rejects the purchase when LOC is below cost: balance unchanged, upgrade not owned', () => {
+    const upgrades = { mechanicalKeyboard: false, autocomplete: false };
+    const result = purchaseUpgrade(150, upgrades, 'mechanicalKeyboard'); // costs 200
+    expect(result.purchased).toBe(false);
+    expect(result.loc).toBe(150);
+    expect(result.upgrades.mechanicalKeyboard).toBe(false);
+  });
+
+  it('completes the purchase when LOC covers the cost: balance debited, upgrade owned', () => {
+    const upgrades = { mechanicalKeyboard: false, autocomplete: false };
+    const result = purchaseUpgrade(200, upgrades, 'mechanicalKeyboard');
+    expect(result.purchased).toBe(true);
+    expect(result.loc).toBe(0);
+    expect(result.upgrades.mechanicalKeyboard).toBe(true);
+  });
+
+  it('rejects re-buying an upgrade already owned: balance unchanged', () => {
+    const upgrades = { mechanicalKeyboard: true, autocomplete: false };
+    const result = purchaseUpgrade(5000, upgrades, 'mechanicalKeyboard');
+    expect(result.purchased).toBe(false);
+    expect(result.loc).toBe(5000);
   });
 });

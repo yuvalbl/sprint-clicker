@@ -49,6 +49,27 @@ export function upgradeCost(id: UpgradeId): number {
   return UPGRADE_COST[id];
 }
 
+export interface PurchaseResult {
+  loc: number;
+  upgrades: Upgrades;
+  purchased: boolean;
+}
+
+// Attempt to buy an upgrade. The purchase is rejected — leaving loc and
+// upgrades unchanged — if the upgrade is already owned or if the balance is
+// below its cost. On success it returns the debited balance and the upgrade
+// marked owned.
+export function purchaseUpgrade(
+  loc: number,
+  upgrades: Upgrades,
+  id: UpgradeId,
+): PurchaseResult {
+  if (upgrades[id]) return { loc, upgrades, purchased: false };
+  const cost = upgradeCost(id);
+  if (loc < cost) return { loc, upgrades, purchased: false };
+  return { loc: loc - cost, upgrades: { ...upgrades, [id]: true }, purchased: true };
+}
+
 // ------------------------------------------------------------------
 // Game state
 // ------------------------------------------------------------------
@@ -166,9 +187,10 @@ function onTicketClick(id: number): void {
 }
 
 function buyUpgrade(id: UpgradeId): void {
-  if (state.upgrades[id]) return;
-  state.loc -= upgradeCost(id);
-  state.upgrades[id] = true;
+  const result = purchaseUpgrade(state.loc, state.upgrades, id);
+  if (!result.purchased) return;
+  state.loc = result.loc;
+  state.upgrades = result.upgrades;
   render();
 }
 

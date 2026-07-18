@@ -1,164 +1,53 @@
-// Sprint Clicker — one file to rule them all.
-// State, logic, DOM rendering and event handling all live here on purpose.
+// Sprint Clicker — shared state, stateful game actions, DOM rendering, and
+// bootstrap. Pure game logic lives in ./engine.
 
 import { TICKET_TYPES, TICKET_TITLES, CODE_LINES, type TicketKind } from './data';
+import {
+  type UpgradeId,
+  type Column,
+  type Ticket,
+  type GameState,
+  type AchievementId,
+  clickPower,
+  locAfterClick,
+  completionBonus,
+  upgradeCost,
+  purchaseUpgrade,
+  upgradeState,
+  UPGRADE_META,
+  CLICKS_TO_CLOSE,
+  SPAWN_MS,
+  BACKLOG_MAX,
+  DONE_VISIBLE,
+  STREAM_MAX,
+  randInt,
+  pick,
+  ACHIEVEMENTS,
+  BUG_KINDS,
+  newlyUnlocked,
+} from './engine';
 
-// ------------------------------------------------------------------
-// Pure helpers (exported for the tests)
-// ------------------------------------------------------------------
-
-export interface Upgrades {
-  mechanicalKeyboard: boolean;
-  autocomplete: boolean;
-}
-
-export type UpgradeId = 'mechanicalKeyboard' | 'autocomplete';
-
-export const BASE_CLICK_POWER = 5;
-
-export const UPGRADE_COST: Record<UpgradeId, number> = {
-  mechanicalKeyboard: 200,
-  autocomplete: 1000,
-};
-
-export const UPGRADE_META: Record<UpgradeId, { name: string; desc: string }> = {
-  mechanicalKeyboard: { name: 'Mechanical Keyboard', desc: 'doubles LOC per click' },
-  autocomplete: { name: 'Autocomplete', desc: '+5 LOC per click' },
-};
-
-// LOC earned per click, given the upgrades currently owned.
-export function clickPower(upgrades: Upgrades): number {
-  let power = BASE_CLICK_POWER;
-  if (upgrades.mechanicalKeyboard) power *= 2;
-  if (upgrades.autocomplete) power += 5;
-  return power;
-}
-
-// LOC total after a single click.
-export function locAfterClick(loc: number, power: number): number {
-  return loc + power;
-}
-
-// LOC awarded when a ticket of this kind ships.
-export function completionBonus(kind: TicketKind): number {
-  return TICKET_TYPES[kind].bonus;
-}
-
-// Cost in LOC of a given upgrade.
-export function upgradeCost(id: UpgradeId): number {
-  return UPGRADE_COST[id];
-}
-
-export interface PurchaseResult {
-  loc: number;
-  upgrades: Upgrades;
-  purchased: boolean;
-}
-
-// Attempt to buy an upgrade. The purchase is rejected — leaving loc and
-// upgrades unchanged — if the upgrade is already owned or if the balance is
-// below its cost. On success it returns the debited balance and the upgrade
-// marked owned.
-export function purchaseUpgrade(
-  loc: number,
-  upgrades: Upgrades,
-  id: UpgradeId,
-): PurchaseResult {
-  if (upgrades[id]) return { loc, upgrades, purchased: false };
-  const cost = upgradeCost(id);
-  if (loc < cost) return { loc, upgrades, purchased: false };
-  return { loc: loc - cost, upgrades: { ...upgrades, [id]: true }, purchased: true };
-}
-
-// ------------------------------------------------------------------
-// Achievements (pure logic — exported for the tests)
-// ------------------------------------------------------------------
-
-export type AchievementId = 'firstBlood' | 'bugSquasher';
-
-export interface AchievementDef {
-  id: AchievementId;
-  name: string;
-  icon: string;
-  desc: string;
-}
-
-export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
-  firstBlood: {
-    id: 'firstBlood',
-    name: 'First Blood',
-    icon: '🩸',
-    desc: 'Close your first ticket',
-  },
-  bugSquasher: {
-    id: 'bugSquasher',
-    name: 'Bug Squasher',
-    icon: '🐛',
-    desc: 'Close 10 bug-type tickets',
-  },
-};
-
-// Ticket kinds that count toward Bug Squasher (everything except features).
-export const BUG_KINDS: readonly TicketKind[] = ['cosmetic', 'bug', 'critical'];
-
-export interface AchievementProgress {
-  closed: number; // total tickets closed
-  bugsClosed: number; // bug-type tickets closed
-}
-
-// Which achievements are earned at this cumulative progress.
-export function earnedAchievements(p: AchievementProgress): AchievementId[] {
-  const earned: AchievementId[] = [];
-  if (p.closed >= 1) earned.push('firstBlood');
-  if (p.bugsClosed >= 10) earned.push('bugSquasher');
-  return earned;
-}
-
-// Earned achievements that are not yet in the unlocked set — so each fires once.
-export function newlyUnlocked(
-  unlocked: Set<AchievementId>,
-  p: AchievementProgress,
-): AchievementId[] {
-  return earnedAchievements(p).filter((id) => !unlocked.has(id));
-}
+// Re-export the pure API that the tests import from this module.
+export {
+  clickPower,
+  locAfterClick,
+  completionBonus,
+  upgradeCost,
+  purchaseUpgrade,
+  earnedAchievements,
+  newlyUnlocked,
+} from './engine';
+export type { AchievementId } from './engine';
 
 // ------------------------------------------------------------------
 // Game state
 // ------------------------------------------------------------------
 
-type Column = 'backlog' | 'inprogress' | 'done';
-
-interface Ticket {
-  id: number;
-  kind: TicketKind;
-  title: string;
-  progress: number;
-  column: Column;
-  doneSeq: number;
-}
-
-interface CodeLine {
-  n: number;
-  text: string;
-}
-
-const CLICKS_TO_CLOSE: Record<TicketKind, number> = {
-  cosmetic: 1,
-  bug: 2,
-  critical: 3,
-  feature: 4,
-};
-
-const SPAWN_MS = 8000;
-const BACKLOG_MAX = 10;
-const DONE_VISIBLE = 5;
-const STREAM_MAX = 200;
-
-const state = {
+const state: GameState = {
   loc: 0,
-  tickets: [] as Ticket[],
-  stream: [] as CodeLine[],
-  upgrades: { mechanicalKeyboard: false, autocomplete: false } as Upgrades,
+  tickets: [],
+  stream: [],
+  upgrades: { mechanicalKeyboard: false, autocomplete: false },
   nextId: 1,
   doneSeq: 1,
   lineNo: 0,
@@ -167,18 +56,6 @@ const state = {
   bugsClosed: 0,
   unlocked: new Set<AchievementId>(),
 };
-
-// ------------------------------------------------------------------
-// Small utilities
-// ------------------------------------------------------------------
-
-function randInt(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function pick<T>(arr: readonly T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
 
 function inColumn(col: Column): Ticket[] {
   return state.tickets.filter((t) => t.column === col);
@@ -264,11 +141,6 @@ function buyUpgrade(id: UpgradeId): void {
 // Rendering
 // ------------------------------------------------------------------
 
-function upgradeState(id: UpgradeId): 'owned' | 'affordable' | 'locked' {
-  if (state.upgrades[id]) return 'owned';
-  return state.loc >= upgradeCost(id) ? 'affordable' : 'locked';
-}
-
 // Tiny syntax highlighter so the code stream reads like a real editor.
 const KEYWORDS = new Set([
   'const', 'let', 'var', 'function', 'return', 'await', 'async', 'export',
@@ -337,7 +209,7 @@ function renderStats(): void {
     const ids: UpgradeId[] = ['mechanicalKeyboard', 'autocomplete'];
     upEl.innerHTML = ids
       .map((id) => {
-        const s = upgradeState(id);
+        const s = upgradeState(state.loc, state.upgrades, id);
         const meta = UPGRADE_META[id];
         const costLabel = s === 'owned' ? 'OWNED' : `${upgradeCost(id)} LOC`;
         return `<button class="upg upg--${s}" data-upg="${id}">

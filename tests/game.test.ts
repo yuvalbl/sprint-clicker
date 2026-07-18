@@ -12,10 +12,15 @@ import {
 
 describe('clickPower', () => {
   it('is 5 with no upgrades, doubled by the keyboard, +5 from autocomplete', () => {
-    expect(clickPower({ mechanicalKeyboard: false, autocomplete: false })).toBe(5);
-    expect(clickPower({ mechanicalKeyboard: true, autocomplete: false })).toBe(10);
-    expect(clickPower({ mechanicalKeyboard: false, autocomplete: true })).toBe(10);
-    expect(clickPower({ mechanicalKeyboard: true, autocomplete: true })).toBe(15);
+    expect(clickPower({ mechanicalKeyboard: false, autocomplete: false, aiPairProgrammer: false })).toBe(5);
+    expect(clickPower({ mechanicalKeyboard: true, autocomplete: false, aiPairProgrammer: false })).toBe(10);
+    expect(clickPower({ mechanicalKeyboard: false, autocomplete: true, aiPairProgrammer: false })).toBe(10);
+    expect(clickPower({ mechanicalKeyboard: true, autocomplete: true, aiPairProgrammer: false })).toBe(15);
+  });
+
+  it('adds +25 from the AI Pair Programmer, stacking with the others', () => {
+    expect(clickPower({ mechanicalKeyboard: false, autocomplete: false, aiPairProgrammer: true })).toBe(30);
+    expect(clickPower({ mechanicalKeyboard: true, autocomplete: true, aiPairProgrammer: true })).toBe(40);
   });
 });
 
@@ -36,15 +41,16 @@ describe('completionBonus', () => {
 });
 
 describe('upgradeCost', () => {
-  it('prices the two upgrades', () => {
+  it('prices the upgrades', () => {
     expect(upgradeCost('mechanicalKeyboard')).toBe(200);
     expect(upgradeCost('autocomplete')).toBe(1000);
+    expect(upgradeCost('aiPairProgrammer')).toBe(5000);
   });
 });
 
 describe('purchaseUpgrade', () => {
   it('rejects the purchase when LOC is below cost: balance unchanged, upgrade not owned', () => {
-    const upgrades = { mechanicalKeyboard: false, autocomplete: false };
+    const upgrades = { mechanicalKeyboard: false, autocomplete: false, aiPairProgrammer: false };
     const result = purchaseUpgrade(150, upgrades, 'mechanicalKeyboard'); // costs 200
     expect(result.purchased).toBe(false);
     expect(result.loc).toBe(150);
@@ -52,7 +58,7 @@ describe('purchaseUpgrade', () => {
   });
 
   it('completes the purchase when LOC covers the cost: balance debited, upgrade owned', () => {
-    const upgrades = { mechanicalKeyboard: false, autocomplete: false };
+    const upgrades = { mechanicalKeyboard: false, autocomplete: false, aiPairProgrammer: false };
     const result = purchaseUpgrade(200, upgrades, 'mechanicalKeyboard');
     expect(result.purchased).toBe(true);
     expect(result.loc).toBe(0);
@@ -60,7 +66,7 @@ describe('purchaseUpgrade', () => {
   });
 
   it('rejects re-buying an upgrade already owned: balance unchanged', () => {
-    const upgrades = { mechanicalKeyboard: true, autocomplete: false };
+    const upgrades = { mechanicalKeyboard: true, autocomplete: false, aiPairProgrammer: false };
     const result = purchaseUpgrade(5000, upgrades, 'mechanicalKeyboard');
     expect(result.purchased).toBe(false);
     expect(result.loc).toBe(5000);

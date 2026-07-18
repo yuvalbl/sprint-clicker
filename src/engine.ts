@@ -10,9 +10,10 @@ import { TICKET_TYPES, type TicketKind } from './data';
 export interface Upgrades {
   mechanicalKeyboard: boolean;
   autocomplete: boolean;
+  aiPairProgrammer: boolean;
 }
 
-export type UpgradeId = 'mechanicalKeyboard' | 'autocomplete';
+export type UpgradeId = 'mechanicalKeyboard' | 'autocomplete' | 'aiPairProgrammer';
 
 export type Column = 'backlog' | 'inprogress' | 'done';
 

@@ -35,7 +35,7 @@ const state: GameState = {
   loc: 0,
   tickets: [],
   stream: [],
-  upgrades: { mechanicalKeyboard: false, autocomplete: false },
+  upgrades: { mechanicalKeyboard: false, autocomplete: false, aiPairProgrammer: false },
   nextId: 1,
   doneSeq: 1,
   lineNo: 0,

@@ -78,7 +78,7 @@ function renderStats(state: GameState): void {
 
   const upEl = document.getElementById('upgrades');
   if (upEl) {
-    const ids: UpgradeId[] = ['mechanicalKeyboard', 'autocomplete'];
+    const ids: UpgradeId[] = ['mechanicalKeyboard', 'autocomplete', 'aiPairProgrammer'];
     upEl.innerHTML = ids
       .map((id) => {
         const s = upgradeState(state.loc, state.upgrades, id);

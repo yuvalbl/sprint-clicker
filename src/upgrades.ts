@@ -8,11 +8,13 @@ export const BASE_CLICK_POWER = 5;
 export const UPGRADE_COST: Record<UpgradeId, number> = {
   mechanicalKeyboard: 200,
   autocomplete: 1000,
+  aiPairProgrammer: 5000,
 };
 
 export const UPGRADE_META: Record<UpgradeId, { name: string; desc: string }> = {
   mechanicalKeyboard: { name: 'Mechanical Keyboard', desc: 'doubles LOC per click' },
   autocomplete: { name: 'Autocomplete', desc: '+5 LOC per click' },
+  aiPairProgrammer: { name: 'AI Pair Programmer', desc: 'hallucinates +25 LOC per click' },
 };
 
 // LOC earned per click, given the upgrades currently owned.
@@ -20,6 +22,7 @@ export function clickPower(upgrades: Upgrades): number {
   let power = BASE_CLICK_POWER;
   if (upgrades.mechanicalKeyboard) power *= 2;
   if (upgrades.autocomplete) power += 5;
+  if (upgrades.aiPairProgrammer) power += 25;
   return power;
 }
 

@@ -8,13 +8,10 @@ import {
   type Column,
   type UpgradeId,
   type AchievementId,
-  UPGRADE_META,
   DONE_VISIBLE,
   ACHIEVEMENTS,
-  clickPower,
-  upgradeState,
-  upgradeCost,
 } from './engine';
+import { UPGRADE_META, clickPower, upgradeState, upgradeCost } from './upgrades';
 
 // Tiny syntax highlighter so the code stream reads like a real editor.
 const KEYWORDS = new Set([

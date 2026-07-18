@@ -8,10 +8,8 @@ import {
   type Ticket,
   type GameState,
   type AchievementId,
-  clickPower,
   locAfterClick,
   completionBonus,
-  purchaseUpgrade,
   CLICKS_TO_CLOSE,
   SPAWN_MS,
   BACKLOG_MAX,
@@ -21,18 +19,12 @@ import {
   BUG_KINDS,
   newlyUnlocked,
 } from './engine';
+import { clickPower, purchaseUpgrade } from './upgrades';
 import { render, showToast } from './render';
 
 // Re-export the pure API that the tests import from this module.
-export {
-  clickPower,
-  locAfterClick,
-  completionBonus,
-  upgradeCost,
-  purchaseUpgrade,
-  earnedAchievements,
-  newlyUnlocked,
-} from './engine';
+export { locAfterClick, completionBonus, earnedAchievements, newlyUnlocked } from './engine';
+export { clickPower, upgradeCost, purchaseUpgrade } from './upgrades';
 export type { AchievementId } from './engine';
 
 // ------------------------------------------------------------------

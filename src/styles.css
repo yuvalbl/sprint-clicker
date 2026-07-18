@@ -160,6 +160,89 @@ body {
   color: var(--green);
 }
 
+/* ---------- Achievements (top panel) ---------- */
+
+#achievements {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ach {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-3);
+  font-size: 12px;
+}
+.ach__icon {
+  font-size: 14px;
+}
+.ach__name {
+  font-weight: 700;
+}
+.ach--locked {
+  opacity: 0.4;
+}
+.ach--locked .ach__name {
+  color: var(--fg-dim);
+}
+.ach--unlocked {
+  border-color: var(--green);
+  background: #14261a;
+}
+
+/* ---------- Achievement toast ---------- */
+
+#toast-host {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 50;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--green);
+  background: var(--bg-2);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  transform: translateX(120%);
+  opacity: 0;
+  transition: transform 0.28s ease, opacity 0.28s ease;
+}
+.toast--in {
+  transform: translateX(0);
+  opacity: 1;
+}
+.toast__icon {
+  font-size: 20px;
+}
+.toast__body {
+  display: flex;
+  flex-direction: column;
+}
+.toast__title {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--fg-dim);
+}
+.toast__name {
+  font-weight: 700;
+  color: var(--green);
+}
+
 /* ---------- Sprint board (bottom 70%) ---------- */
 
 #board {

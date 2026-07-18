@@ -71,6 +71,58 @@ export function purchaseUpgrade(
 }
 
 // ------------------------------------------------------------------
+// Achievements (pure logic — exported for the tests)
+// ------------------------------------------------------------------
+
+export type AchievementId = 'firstBlood' | 'bugSquasher';
+
+export interface AchievementDef {
+  id: AchievementId;
+  name: string;
+  icon: string;
+  desc: string;
+}
+
+export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
+  firstBlood: {
+    id: 'firstBlood',
+    name: 'First Blood',
+    icon: '🩸',
+    desc: 'Close your first ticket',
+  },
+  bugSquasher: {
+    id: 'bugSquasher',
+    name: 'Bug Squasher',
+    icon: '🐛',
+    desc: 'Close 10 bug-type tickets',
+  },
+};
+
+// Ticket kinds that count toward Bug Squasher (everything except features).
+export const BUG_KINDS: readonly TicketKind[] = ['cosmetic', 'bug', 'critical'];
+
+export interface AchievementProgress {
+  closed: number; // total tickets closed
+  bugsClosed: number; // bug-type tickets closed
+}
+
+// Which achievements are earned at this cumulative progress.
+export function earnedAchievements(p: AchievementProgress): AchievementId[] {
+  const earned: AchievementId[] = [];
+  if (p.closed >= 1) earned.push('firstBlood');
+  if (p.bugsClosed >= 10) earned.push('bugSquasher');
+  return earned;
+}
+
+// Earned achievements that are not yet in the unlocked set — so each fires once.
+export function newlyUnlocked(
+  unlocked: Set<AchievementId>,
+  p: AchievementProgress,
+): AchievementId[] {
+  return earnedAchievements(p).filter((id) => !unlocked.has(id));
+}
+
+// ------------------------------------------------------------------
 // Game state
 // ------------------------------------------------------------------
 
@@ -111,6 +163,9 @@ const state = {
   doneSeq: 1,
   lineNo: 0,
   flashIds: new Set<number>(),
+  closed: 0,
+  bugsClosed: 0,
+  unlocked: new Set<AchievementId>(),
 };
 
 // ------------------------------------------------------------------
@@ -161,6 +216,17 @@ function completeTicket(t: Ticket): void {
   t.doneSeq = state.doneSeq++;
   state.loc += completionBonus(t.kind);
   state.flashIds.add(t.id);
+
+  state.closed += 1;
+  if (BUG_KINDS.includes(t.kind)) state.bugsClosed += 1;
+  for (const id of newlyUnlocked(state.unlocked, {
+    closed: state.closed,
+    bugsClosed: state.bugsClosed,
+  })) {
+    state.unlocked.add(id);
+    showToast(id);
+  }
+
   setTimeout(() => {
     state.flashIds.delete(t.id);
     render();
@@ -284,6 +350,41 @@ function renderStats(): void {
   }
 }
 
+function renderAchievements(): void {
+  const el = document.getElementById('achievements');
+  if (!el) return;
+  const ids: AchievementId[] = ['firstBlood', 'bugSquasher'];
+  el.innerHTML = ids
+    .map((id) => {
+      const def = ACHIEVEMENTS[id];
+      const unlocked = state.unlocked.has(id);
+      return `<div class="ach ${unlocked ? 'ach--unlocked' : 'ach--locked'}" title="${def.desc}">
+        <span class="ach__icon">${def.icon}</span>
+        <span class="ach__name">${def.name}</span>
+      </div>`;
+    })
+    .join('');
+}
+
+// Slide a small toast into the toast host when an achievement unlocks.
+function showToast(id: AchievementId): void {
+  const host = document.getElementById('toast-host');
+  if (!host) return;
+  const def = ACHIEVEMENTS[id];
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.innerHTML = `<span class="toast__icon">${def.icon}</span>
+    <span class="toast__body"><span class="toast__title">Achievement unlocked</span>
+    <span class="toast__name">${def.name}</span></span>`;
+  host.appendChild(toast);
+  // Trigger the enter transition on the next frame.
+  requestAnimationFrame(() => toast.classList.add('toast--in'));
+  setTimeout(() => {
+    toast.classList.remove('toast--in');
+    setTimeout(() => toast.remove(), 300);
+  }, 2600);
+}
+
 function cardHtml(t: Ticket): string {
   const type = TICKET_TYPES[t.kind];
   const total = type.clicks;
@@ -321,6 +422,7 @@ function renderBoard(): void {
 function render(): void {
   renderStream();
   renderStats();
+  renderAchievements();
   renderBoard();
 }
 

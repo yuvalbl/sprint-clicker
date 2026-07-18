@@ -5,6 +5,9 @@ import {
   completionBonus,
   upgradeCost,
   purchaseUpgrade,
+  earnedAchievements,
+  newlyUnlocked,
+  type AchievementId,
 } from '../src/game';
 
 describe('clickPower', () => {
@@ -61,5 +64,39 @@ describe('purchaseUpgrade', () => {
     const result = purchaseUpgrade(5000, upgrades, 'mechanicalKeyboard');
     expect(result.purchased).toBe(false);
     expect(result.loc).toBe(5000);
+  });
+});
+
+describe('achievements — First Blood', () => {
+  it('is not earned with zero tickets closed', () => {
+    expect(earnedAchievements({ closed: 0, bugsClosed: 0 })).not.toContain('firstBlood');
+  });
+
+  it('is earned the moment the first ticket closes', () => {
+    expect(earnedAchievements({ closed: 1, bugsClosed: 0 })).toContain('firstBlood');
+  });
+});
+
+describe('achievements — Bug Squasher', () => {
+  it('is not earned before 10 bug-type tickets are closed', () => {
+    expect(earnedAchievements({ closed: 30, bugsClosed: 9 })).not.toContain('bugSquasher');
+  });
+
+  it('is earned once 10 bug-type tickets are closed', () => {
+    expect(earnedAchievements({ closed: 10, bugsClosed: 10 })).toContain('bugSquasher');
+  });
+});
+
+describe('achievements — fire once each', () => {
+  it('reports only achievements not already unlocked', () => {
+    const unlocked = new Set<AchievementId>(['firstBlood']);
+    const fresh = newlyUnlocked(unlocked, { closed: 12, bugsClosed: 10 });
+    expect(fresh).toContain('bugSquasher');
+    expect(fresh).not.toContain('firstBlood');
+  });
+
+  it('reports nothing new when everything earned is already unlocked', () => {
+    const unlocked = new Set<AchievementId>(['firstBlood', 'bugSquasher']);
+    expect(newlyUnlocked(unlocked, { closed: 50, bugsClosed: 50 })).toEqual([]);
   });
 });

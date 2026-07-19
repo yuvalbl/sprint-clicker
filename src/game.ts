@@ -17,61 +17,20 @@ import {
   type Column,
   type Ticket,
 } from './engine';
+import {
+  UPGRADE_IDS,
+  UPGRADE_META,
+  clickPower,
+  noUpgrades,
+  tryBuyUpgrade,
+  upgradeCost,
+  upgradeState,
+  type UpgradeId,
+} from './upgrades';
 
 // ------------------------------------------------------------------
 // Pure helpers (exported for the tests)
 // ------------------------------------------------------------------
-
-export interface Upgrades {
-  mechanicalKeyboard: boolean;
-  autocomplete: boolean;
-}
-
-export type UpgradeId = 'mechanicalKeyboard' | 'autocomplete';
-
-export const BASE_CLICK_POWER = 5;
-
-export const UPGRADE_COST: Record<UpgradeId, number> = {
-  mechanicalKeyboard: 200,
-  autocomplete: 1000,
-};
-
-export const UPGRADE_META: Record<UpgradeId, { name: string; desc: string }> = {
-  mechanicalKeyboard: { name: 'Mechanical Keyboard', desc: 'doubles LOC per click' },
-  autocomplete: { name: 'Autocomplete', desc: '+5 LOC per click' },
-};
-
-// LOC earned per click, given the upgrades currently owned.
-export function clickPower(upgrades: Upgrades): number {
-  let power = BASE_CLICK_POWER;
-  if (upgrades.mechanicalKeyboard) power *= 2;
-  if (upgrades.autocomplete) power += 5;
-  return power;
-}
-
-// Cost in LOC of a given upgrade.
-export function upgradeCost(id: UpgradeId): number {
-  return UPGRADE_COST[id];
-}
-
-// Whether the player has enough LOC for an upgrade. Single source of truth for
-// both the button styling and the purchase itself.
-export function canAfford(loc: number, id: UpgradeId): boolean {
-  return loc >= upgradeCost(id);
-}
-
-// Attempts a purchase. Returns the resulting state, or null when the purchase
-// is not allowed (already owned, or not enough LOC) so the caller leaves state
-// untouched. LOC can never go negative through this path.
-export function tryBuyUpgrade(
-  loc: number,
-  upgrades: Upgrades,
-  id: UpgradeId,
-): { loc: number; upgrades: Upgrades } | null {
-  if (upgrades[id]) return null;
-  if (!canAfford(loc, id)) return null;
-  return { loc: loc - upgradeCost(id), upgrades: { ...upgrades, [id]: true } };
-}
 
 // ------------------------------------------------------------------
 // Game state
@@ -86,7 +45,7 @@ const state = {
   loc: 0,
   tickets: [] as Ticket[],
   stream: [] as CodeLine[],
-  upgrades: { mechanicalKeyboard: false, autocomplete: false } as Upgrades,
+  upgrades: noUpgrades(),
   nextId: 1,
   doneSeq: 1,
   lineNo: 0,
@@ -193,11 +152,6 @@ function buyUpgrade(id: UpgradeId): void {
 // Rendering
 // ------------------------------------------------------------------
 
-function upgradeState(id: UpgradeId): 'owned' | 'affordable' | 'locked' {
-  if (state.upgrades[id]) return 'owned';
-  return canAfford(state.loc, id) ? 'affordable' : 'locked';
-}
-
 // Tiny syntax highlighter so the code stream reads like a real editor.
 const KEYWORDS = new Set([
   'const', 'let', 'var', 'function', 'return', 'await', 'async', 'export',
@@ -263,10 +217,9 @@ function renderStats(): void {
 
   const upEl = document.getElementById('upgrades');
   if (upEl) {
-    const ids: UpgradeId[] = ['mechanicalKeyboard', 'autocomplete'];
-    upEl.innerHTML = ids
+    upEl.innerHTML = UPGRADE_IDS
       .map((id) => {
-        const s = upgradeState(id);
+        const s = upgradeState(state.loc, state.upgrades, id);
         const meta = UPGRADE_META[id];
         const costLabel = s === 'owned' ? 'OWNED' : `${upgradeCost(id)} LOC`;
         return `<button class="upg upg--${s}" data-upg="${id}">

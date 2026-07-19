@@ -4,7 +4,7 @@ import {
   upgradeCost,
   canAfford,
   tryBuyUpgrade,
-} from '../src/game';
+} from '../src/upgrades';
 import {
   locAfterClick,
   completionBonus,

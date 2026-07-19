@@ -3,6 +3,7 @@
 // function of its arguments, which is what makes it directly testable.
 
 import { TICKET_TYPES, type TicketKind } from './data';
+import type { Upgrades } from './upgrades';
 
 // ------------------------------------------------------------------
 // Tickets
@@ -22,6 +23,11 @@ export interface Ticket {
 export interface CodeLine {
   n: number;
   text: string;
+}
+
+// Tickets currently sitting in a column.
+export function inColumn(tickets: Ticket[], col: Column): Ticket[] {
+  return tickets.filter((t) => t.column === col);
 }
 
 export const CLICKS_TO_CLOSE: Record<TicketKind, number> = {
@@ -97,4 +103,23 @@ export function newlyUnlocked(before: Progress, after: Progress): AchievementId[
   return ACHIEVEMENT_IDS.filter(
     (id) => !isUnlocked(before, id) && isUnlocked(after, id),
   );
+}
+
+// ------------------------------------------------------------------
+// The shape of the whole game state
+// ------------------------------------------------------------------
+
+// Declared here rather than in game.ts so the render layer can depend on the
+// shape of the state without depending on the module that mutates it.
+export interface GameState {
+  loc: number;
+  tickets: Ticket[];
+  stream: CodeLine[];
+  upgrades: Upgrades;
+  nextId: number;
+  doneSeq: number;
+  lineNo: number;
+  flashIds: Set<number>;
+  progress: Progress;
+  toasts: AchievementId[];
 }

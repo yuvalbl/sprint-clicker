@@ -1,36 +1,27 @@
-// Sprint Clicker — one file to rule them all.
-// State, logic, DOM rendering and event handling all live here on purpose.
+// Sprint Clicker: mutable game state, the mutations that drive it, and the
+// event wiring. The only impure module - pure rules live in ./engine and
+// ./upgrades, and all DOM writes live in ./render.
 
 import { TICKET_TYPES, TICKET_TITLES, CODE_LINES, type TicketKind } from './data';
 import {
   CLICKS_TO_CLOSE,
-  ACHIEVEMENT_IDS,
-  ACHIEVEMENT_META,
   completionBonus,
   emptyProgress,
-  isUnlocked,
+  inColumn,
   locAfterClick,
   newlyUnlocked,
   recordClose,
   type AchievementId,
-  type CodeLine,
-  type Column,
+  type GameState,
   type Ticket,
 } from './engine';
 import {
-  UPGRADE_IDS,
-  UPGRADE_META,
   clickPower,
   noUpgrades,
   tryBuyUpgrade,
-  upgradeCost,
-  upgradeState,
   type UpgradeId,
 } from './upgrades';
-
-// ------------------------------------------------------------------
-// Pure helpers (exported for the tests)
-// ------------------------------------------------------------------
+import { render } from './render';
 
 // ------------------------------------------------------------------
 // Game state
@@ -38,20 +29,19 @@ import {
 
 const SPAWN_MS = 8000;
 const BACKLOG_MAX = 10;
-const DONE_VISIBLE = 5;
 const STREAM_MAX = 200;
 
-const state = {
+const state: GameState = {
   loc: 0,
-  tickets: [] as Ticket[],
-  stream: [] as CodeLine[],
+  tickets: [],
+  stream: [],
   upgrades: noUpgrades(),
   nextId: 1,
   doneSeq: 1,
   lineNo: 0,
-  flashIds: new Set<number>(),
+  flashIds: new Set(),
   progress: emptyProgress(),
-  toasts: [] as AchievementId[],
+  toasts: [],
 };
 
 // ------------------------------------------------------------------
@@ -64,10 +54,6 @@ function randInt(min: number, max: number): number {
 
 function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
-}
-
-function inColumn(col: Column): Ticket[] {
-  return state.tickets.filter((t) => t.column === col);
 }
 
 // ------------------------------------------------------------------
@@ -101,7 +87,7 @@ function announceAchievement(id: AchievementId): void {
   state.toasts.push(id);
   setTimeout(() => {
     state.toasts = state.toasts.filter((x) => x !== id);
-    render();
+    render(state);
   }, 4000);
 }
 
@@ -117,7 +103,7 @@ function completeTicket(t: Ticket): void {
   state.flashIds.add(t.id);
   setTimeout(() => {
     state.flashIds.delete(t.id);
-    render();
+    render(state);
   }, 600);
 }
 
@@ -137,7 +123,7 @@ function onTicketClick(id: number): void {
     if (t.progress >= CLICKS_TO_CLOSE[t.kind]) completeTicket(t);
   }
 
-  render();
+  render(state);
 }
 
 function buyUpgrade(id: UpgradeId): void {
@@ -145,164 +131,7 @@ function buyUpgrade(id: UpgradeId): void {
   if (!next) return;
   state.loc = next.loc;
   state.upgrades = next.upgrades;
-  render();
-}
-
-// ------------------------------------------------------------------
-// Rendering
-// ------------------------------------------------------------------
-
-// Tiny syntax highlighter so the code stream reads like a real editor.
-const KEYWORDS = new Set([
-  'const', 'let', 'var', 'function', 'return', 'await', 'async', 'export',
-  'import', 'from', 'if', 'else', 'while', 'for', 'of', 'in', 'throw', 'new',
-  'try', 'catch', 'finally', 'typeof', 'instanceof', 'class', 'extends',
-  'super', 'this', 'void', 'delete', 'yield', 'default',
-]);
-const LITERALS = new Set(['true', 'false', 'null', 'undefined', 'NaN']);
-
-const HL_RE =
-  /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(`(?:[^`\\]|\\.)*`|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b\d[\d.]*\b)|([A-Za-z_$][\w$]*)/g;
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function highlight(src: string): string {
-  let out = '';
-  let last = 0;
-  let m: RegExpExecArray | null;
-  HL_RE.lastIndex = 0;
-  while ((m = HL_RE.exec(src))) {
-    out += escapeHtml(src.slice(last, m.index)); // operators / punctuation / spaces
-    const [tok, comment, str, num, ident] = m;
-    if (comment) {
-      out += `<span class="t-com">${escapeHtml(comment)}</span>`;
-    } else if (str) {
-      out += `<span class="t-str">${escapeHtml(str)}</span>`;
-    } else if (num) {
-      out += `<span class="t-num">${escapeHtml(num)}</span>`;
-    } else {
-      let cls = '';
-      if (KEYWORDS.has(ident)) cls = 't-kw';
-      else if (LITERALS.has(ident)) cls = 't-lit';
-      else if (/^\s*\(/.test(src.slice(m.index + ident.length))) cls = 't-fn';
-      else if (src[m.index - 1] === '.') cls = 't-prop';
-      out += cls ? `<span class="${cls}">${escapeHtml(ident)}</span>` : escapeHtml(ident);
-    }
-    last = m.index + tok.length;
-  }
-  out += escapeHtml(src.slice(last));
-  return out;
-}
-
-function renderStream(): void {
-  const el = document.getElementById('code-stream');
-  if (!el) return;
-  el.innerHTML = state.stream
-    .map(
-      (l) =>
-        `<div class="code-line"><span class="ln">${String(l.n).padStart(4, '0')}</span>${highlight(l.text)}</div>`,
-    )
-    .join('');
-  el.scrollTop = el.scrollHeight;
-}
-
-function renderStats(): void {
-  const locEl = document.getElementById('loc-value');
-  if (locEl) locEl.textContent = String(state.loc);
-
-  const powerEl = document.getElementById('click-power');
-  if (powerEl) powerEl.textContent = `+${clickPower(state.upgrades)} / click`;
-
-  const upEl = document.getElementById('upgrades');
-  if (upEl) {
-    upEl.innerHTML = UPGRADE_IDS
-      .map((id) => {
-        const s = upgradeState(state.loc, state.upgrades, id);
-        const meta = UPGRADE_META[id];
-        const costLabel = s === 'owned' ? 'OWNED' : `${upgradeCost(id)} LOC`;
-        return `<button class="upg upg--${s}" data-upg="${id}">
-          <span class="upg__name">${meta.name}</span>
-          <span class="upg__desc">${meta.desc}</span>
-          <span class="upg__cost">${costLabel}</span>
-        </button>`;
-      })
-      .join('');
-  }
-}
-
-// Progress label for achievements that count toward a target.
-function achievementProgressLabel(id: AchievementId): string {
-  if (id === 'bugSquasher') return `${Math.min(state.progress.bugsClosed, 10)} / 10`;
-  return '';
-}
-
-function renderAchievements(): void {
-  const el = document.getElementById('achievements');
-  if (el) {
-    el.innerHTML = ACHIEVEMENT_IDS.map((id) => {
-      const meta = ACHIEVEMENT_META[id];
-      const got = isUnlocked(state.progress, id);
-      const status = got ? '✅' : achievementProgressLabel(id) || '🔒';
-      return `<div class="ach ${got ? 'ach--got' : 'ach--locked'}">
-        <span class="ach__name">${meta.name}</span>
-        <span class="ach__desc">${meta.desc}</span>
-        <span class="ach__status">${status}</span>
-      </div>`;
-    }).join('');
-  }
-
-  const toastEl = document.getElementById('toasts');
-  if (toastEl) {
-    toastEl.innerHTML = state.toasts
-      .map(
-        (id) =>
-          `<div class="toast"><span class="toast__label">Achievement unlocked</span><span class="toast__name">${ACHIEVEMENT_META[id].name}</span></div>`,
-      )
-      .join('');
-  }
-}
-
-function cardHtml(t: Ticket): string {
-  const type = TICKET_TYPES[t.kind];
-  const total = type.clicks;
-  let pips = '';
-  for (let i = 0; i < total; i++) {
-    pips += `<span class="pip ${i < t.progress ? 'pip--on' : ''}"></span>`;
-  }
-  const flash = state.flashIds.has(t.id) ? 'card--pop' : '';
-  const check = t.column === 'done' ? '<span class="card__check">✅</span>' : '';
-  return `<div class="card card--${t.kind} ${flash}" data-id="${t.id}" style="--kind:${type.color}">
-    <div class="card__head">
-      <span class="card__icon">${type.icon}</span>
-      <span class="card__type">${type.label}</span>
-      ${check}
-    </div>
-    <div class="card__title">${t.title}</div>
-    <div class="pips">${pips}</div>
-  </div>`;
-}
-
-function renderBoard(): void {
-  const cols: Column[] = ['backlog', 'inprogress', 'done'];
-  for (const col of cols) {
-    const cardsEl = document.querySelector(`[data-cards="${col}"]`);
-    const countEl = document.querySelector(`[data-count="${col}"]`);
-    let tickets = inColumn(col);
-    if (col === 'done') {
-      tickets = tickets.sort((a, b) => b.doneSeq - a.doneSeq).slice(0, DONE_VISIBLE);
-    }
-    if (cardsEl) cardsEl.innerHTML = tickets.map(cardHtml).join('');
-    if (countEl) countEl.textContent = String(inColumn(col).length);
-  }
-}
-
-function render(): void {
-  renderStream();
-  renderStats();
-  renderAchievements();
-  renderBoard();
+  render(state);
 }
 
 // ------------------------------------------------------------------
@@ -325,13 +154,13 @@ function init(): void {
   });
 
   setInterval(() => {
-    if (inColumn('backlog').length < BACKLOG_MAX) {
+    if (inColumn(state.tickets, 'backlog').length < BACKLOG_MAX) {
       spawnTicket();
-      render();
+      render(state);
     }
   }, SPAWN_MS);
 
-  render();
+  render(state);
 }
 
 if (typeof document !== 'undefined' && document.getElementById('app')) {

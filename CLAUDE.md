@@ -13,7 +13,13 @@ frameworks and no runtime dependencies; game state is in-memory only.
 
 ## Project layout
 
-- `src/game.ts` — state, game logic, DOM rendering, and event handling.
+- `src/engine.ts` — pure game rules: ticket types, click thresholds, LOC math,
+  achievements, and the `GameState` shape. No DOM, no mutable state, no randomness.
+- `src/upgrades.ts` — pure upgrade domain: costs, effects, and purchase rules.
+- `src/render.ts` — every DOM write, plus the code-stream syntax highlighter.
+  Takes state as an argument and never mutates it.
+- `src/game.ts` — the only impure module: the mutable state object, the
+  mutations that drive it, and event wiring/bootstrap.
 - `src/data.ts` — data only: ticket types, the title pool, and the code-stream pool.
 - `src/styles.css` — all styling.
 - `index.html` — the single page; mounts `src/game.ts`.

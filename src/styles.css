@@ -277,3 +277,94 @@ body {
 .card--pop {
   animation: pop 0.5s ease;
 }
+
+/* ---------- Achievements ---------- */
+
+#achievements {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.ach {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 8px;
+  align-items: baseline;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-3);
+}
+.ach__name {
+  font-weight: 700;
+}
+.ach__desc {
+  grid-column: 1;
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+.ach__status {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  color: var(--fg-dim);
+  font-size: 12px;
+}
+.ach--locked {
+  opacity: 0.55;
+}
+.ach--got {
+  border-color: var(--green);
+  background: #14261a;
+}
+.ach--got .ach__name {
+  color: var(--green);
+}
+
+/* ---------- Achievement toasts ---------- */
+
+#toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--green);
+  background: #14261a;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  animation: toast-in 0.25s ease;
+}
+.toast__label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--fg-dim);
+}
+.toast__name {
+  font-weight: 700;
+  color: var(--green);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

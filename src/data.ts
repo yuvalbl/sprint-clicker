@@ -10,13 +10,14 @@ export interface TicketType {
   clicks: number; // clicks shown as progress pips
   bonus: number; // LOC awarded when the ticket ships
   color: string;
+  isBug: boolean; // counts toward bug-squashing achievements
 }
 
 export const TICKET_TYPES: Record<TicketKind, TicketType> = {
-  cosmetic: { kind: 'cosmetic', label: 'Cosmetic Bug', icon: '🎨', clicks: 1, bonus: 10, color: '#6ea8fe' },
-  bug: { kind: 'bug', label: 'Bug', icon: '🐛', clicks: 2, bonus: 25, color: '#ffd43b' },
-  critical: { kind: 'critical', label: 'Critical Bug', icon: '🔥', clicks: 3, bonus: 60, color: '#ff6b6b' },
-  feature: { kind: 'feature', label: 'Feature', icon: '✨', clicks: 5, bonus: 120, color: '#69db7c' },
+  cosmetic: { kind: 'cosmetic', label: 'Cosmetic Bug', icon: '🎨', clicks: 1, bonus: 10, color: '#6ea8fe', isBug: true },
+  bug: { kind: 'bug', label: 'Bug', icon: '🐛', clicks: 2, bonus: 25, color: '#ffd43b', isBug: true },
+  critical: { kind: 'critical', label: 'Critical Bug', icon: '🔥', clicks: 3, bonus: 60, color: '#ff6b6b', isBug: true },
+  feature: { kind: 'feature', label: 'Feature', icon: '✨', clicks: 5, bonus: 120, color: '#69db7c', isBug: false },
 };
 
 export const TICKET_TITLES: string[] = [

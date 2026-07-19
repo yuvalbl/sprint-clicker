@@ -2,6 +2,21 @@
 // State, logic, DOM rendering and event handling all live here on purpose.
 
 import { TICKET_TYPES, TICKET_TITLES, CODE_LINES, type TicketKind } from './data';
+import {
+  CLICKS_TO_CLOSE,
+  ACHIEVEMENT_IDS,
+  ACHIEVEMENT_META,
+  completionBonus,
+  emptyProgress,
+  isUnlocked,
+  locAfterClick,
+  newlyUnlocked,
+  recordClose,
+  type AchievementId,
+  type CodeLine,
+  type Column,
+  type Ticket,
+} from './engine';
 
 // ------------------------------------------------------------------
 // Pure helpers (exported for the tests)
@@ -34,47 +49,33 @@ export function clickPower(upgrades: Upgrades): number {
   return power;
 }
 
-// LOC total after a single click.
-export function locAfterClick(loc: number, power: number): number {
-  return loc + power;
-}
-
-// LOC awarded when a ticket of this kind ships.
-export function completionBonus(kind: TicketKind): number {
-  return TICKET_TYPES[kind].bonus;
-}
-
 // Cost in LOC of a given upgrade.
 export function upgradeCost(id: UpgradeId): number {
   return UPGRADE_COST[id];
 }
 
+// Whether the player has enough LOC for an upgrade. Single source of truth for
+// both the button styling and the purchase itself.
+export function canAfford(loc: number, id: UpgradeId): boolean {
+  return loc >= upgradeCost(id);
+}
+
+// Attempts a purchase. Returns the resulting state, or null when the purchase
+// is not allowed (already owned, or not enough LOC) so the caller leaves state
+// untouched. LOC can never go negative through this path.
+export function tryBuyUpgrade(
+  loc: number,
+  upgrades: Upgrades,
+  id: UpgradeId,
+): { loc: number; upgrades: Upgrades } | null {
+  if (upgrades[id]) return null;
+  if (!canAfford(loc, id)) return null;
+  return { loc: loc - upgradeCost(id), upgrades: { ...upgrades, [id]: true } };
+}
+
 // ------------------------------------------------------------------
 // Game state
 // ------------------------------------------------------------------
-
-type Column = 'backlog' | 'inprogress' | 'done';
-
-interface Ticket {
-  id: number;
-  kind: TicketKind;
-  title: string;
-  progress: number;
-  column: Column;
-  doneSeq: number;
-}
-
-interface CodeLine {
-  n: number;
-  text: string;
-}
-
-const CLICKS_TO_CLOSE: Record<TicketKind, number> = {
-  cosmetic: 1,
-  bug: 2,
-  critical: 3,
-  feature: 4,
-};
 
 const SPAWN_MS = 8000;
 const BACKLOG_MAX = 10;
@@ -90,6 +91,8 @@ const state = {
   doneSeq: 1,
   lineNo: 0,
   flashIds: new Set<number>(),
+  progress: emptyProgress(),
+  toasts: [] as AchievementId[],
 };
 
 // ------------------------------------------------------------------
@@ -135,10 +138,23 @@ function pushCode(count: number): void {
   }
 }
 
+function announceAchievement(id: AchievementId): void {
+  state.toasts.push(id);
+  setTimeout(() => {
+    state.toasts = state.toasts.filter((x) => x !== id);
+    render();
+  }, 4000);
+}
+
 function completeTicket(t: Ticket): void {
   t.column = 'done';
   t.doneSeq = state.doneSeq++;
   state.loc += completionBonus(t.kind);
+
+  const before = state.progress;
+  state.progress = recordClose(before, t.kind);
+  for (const id of newlyUnlocked(before, state.progress)) announceAchievement(id);
+
   state.flashIds.add(t.id);
   setTimeout(() => {
     state.flashIds.delete(t.id);
@@ -166,9 +182,10 @@ function onTicketClick(id: number): void {
 }
 
 function buyUpgrade(id: UpgradeId): void {
-  if (state.upgrades[id]) return;
-  state.loc -= upgradeCost(id);
-  state.upgrades[id] = true;
+  const next = tryBuyUpgrade(state.loc, state.upgrades, id);
+  if (!next) return;
+  state.loc = next.loc;
+  state.upgrades = next.upgrades;
   render();
 }
 
@@ -178,7 +195,7 @@ function buyUpgrade(id: UpgradeId): void {
 
 function upgradeState(id: UpgradeId): 'owned' | 'affordable' | 'locked' {
   if (state.upgrades[id]) return 'owned';
-  return state.loc >= upgradeCost(id) ? 'affordable' : 'locked';
+  return canAfford(state.loc, id) ? 'affordable' : 'locked';
 }
 
 // Tiny syntax highlighter so the code stream reads like a real editor.
@@ -262,6 +279,38 @@ function renderStats(): void {
   }
 }
 
+// Progress label for achievements that count toward a target.
+function achievementProgressLabel(id: AchievementId): string {
+  if (id === 'bugSquasher') return `${Math.min(state.progress.bugsClosed, 10)} / 10`;
+  return '';
+}
+
+function renderAchievements(): void {
+  const el = document.getElementById('achievements');
+  if (el) {
+    el.innerHTML = ACHIEVEMENT_IDS.map((id) => {
+      const meta = ACHIEVEMENT_META[id];
+      const got = isUnlocked(state.progress, id);
+      const status = got ? '✅' : achievementProgressLabel(id) || '🔒';
+      return `<div class="ach ${got ? 'ach--got' : 'ach--locked'}">
+        <span class="ach__name">${meta.name}</span>
+        <span class="ach__desc">${meta.desc}</span>
+        <span class="ach__status">${status}</span>
+      </div>`;
+    }).join('');
+  }
+
+  const toastEl = document.getElementById('toasts');
+  if (toastEl) {
+    toastEl.innerHTML = state.toasts
+      .map(
+        (id) =>
+          `<div class="toast"><span class="toast__label">Achievement unlocked</span><span class="toast__name">${ACHIEVEMENT_META[id].name}</span></div>`,
+      )
+      .join('');
+  }
+}
+
 function cardHtml(t: Ticket): string {
   const type = TICKET_TYPES[t.kind];
   const total = type.clicks;
@@ -299,6 +348,7 @@ function renderBoard(): void {
 function render(): void {
   renderStream();
   renderStats();
+  renderAchievements();
   renderBoard();
 }
 
